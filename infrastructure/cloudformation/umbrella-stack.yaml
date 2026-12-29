@@ -1,0 +1,255 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Velatrix (velatrix.io) Umbrella Portal static hosting stack.
+  Provisions a private S3 bucket, CloudFront distribution with OAC,
+  HTTP/2 and HTTP/3, TLSv1.3_2025, strict security response headers,
+  and optional Route 53 alias records.
+
+Parameters:
+  PrimaryDomainName:
+    Type: String
+    Default: velatrix.io
+    Description: Primary apex domain name for the Velatrix Umbrella Portal.
+
+  WwwDomainName:
+    Type: String
+    Default: www.velatrix.io
+    Description: Optional www subdomain alias. Leave empty to serve only PrimaryDomainName.
+
+  AcmCertificateArn:
+    Type: String
+    Default: ''
+    Description: >
+      Optional us-east-1 ACM certificate ARN covering velatrix.io and *.velatrix.io.
+      Leave empty to deploy with the default CloudFront domain certificate.
+
+  Route53HostedZoneId:
+    Type: String
+    Default: ''
+    Description: >
+      Optional Route 53 Hosted Zone ID for automatic DNS alias creation.
+      Leave empty when managing DNS externally (for example, Cloudflare DNS).
+
+Conditions:
+  HasCustomCertificate: !Not [!Equals [!Ref AcmCertificateArn, '']]
+  HasWwwDomain: !Not [!Equals [!Ref WwwDomainName, '']]
+  HasCustomCertAndWww: !And
+    - !Condition HasCustomCertificate
+    - !Condition HasWwwDomain
+  HasRoute53Zone: !And
+    - !Not [!Equals [!Ref Route53HostedZoneId, '']]
+    - !Condition HasCustomCertificate
+  HasRoute53ZoneAndWww: !And
+    - !Condition HasRoute53Zone
+    - !Condition HasWwwDomain
+
+Resources:
+  WebsiteBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      VersioningConfiguration:
+        Status: Enabled
+      Tags:
+        - Key: Application
+          Value: VelatrixUmbrellaPortal
+        - Key: Domain
+          Value: !Ref PrimaryDomainName
+
+  WebsiteOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub '${AWS::StackName}-oac'
+        Description: Origin Access Control for Velatrix Umbrella Portal S3 bucket
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  SecurityHeadersPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub '${AWS::StackName}-security-headers'
+        Comment: Strict security headers for velatrix.io Umbrella Portal
+        SecurityHeadersConfig:
+          StrictTransportSecurity:
+            AccessControlMaxAgeSec: 63072000
+            IncludeSubdomains: true
+            Preload: true
+            Override: true
+          ContentSecurityPolicy:
+            ContentSecurityPolicy: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests;"
+            Override: true
+          FrameOptions:
+            FrameOption: DENY
+            Override: true
+          ContentTypeOptions:
+            Override: true
+          ReferrerPolicy:
+            ReferrerPolicy: strict-origin-when-cross-origin
+            Override: true
+          XSSProtection:
+            Protection: true
+            ModeBlock: true
+            Override: true
+
+  WebsiteDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub 'Velatrix Umbrella Portal (${PrimaryDomainName})'
+        DefaultRootObject: index.html
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_100
+        Aliases: !If
+          - HasCustomCertAndWww
+          - - !Ref PrimaryDomainName
+            - !Ref WwwDomainName
+          - !If
+            - HasCustomCertificate
+            - - !Ref PrimaryDomainName
+            - !Ref AWS::NoValue
+        Origins:
+          - Id: S3WebsiteOrigin
+            DomainName: !GetAtt WebsiteBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt WebsiteOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+        DefaultCacheBehavior:
+          TargetOriginId: S3WebsiteOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods:
+            - GET
+            - HEAD
+            - OPTIONS
+          CachedMethods:
+            - GET
+            - HEAD
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          ResponseHeadersPolicyId: !Ref SecurityHeadersPolicy
+        CustomErrorResponses:
+          - ErrorCode: 403
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+            ErrorCachingMinTTL: 60
+          - ErrorCode: 404
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+            ErrorCachingMinTTL: 60
+        ViewerCertificate: !If
+          - HasCustomCertificate
+          - AcmCertificateArn: !Ref AcmCertificateArn
+            SslSupportMethod: sni-only
+            MinimumProtocolVersion: TLSv1.3_2025
+          - CloudFrontDefaultCertificate: true
+      Tags:
+        - Key: Application
+          Value: VelatrixUmbrellaPortal
+        - Key: Domain
+          Value: !Ref PrimaryDomainName
+
+  WebsiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref WebsiteBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: EnforceTLSOnly
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt WebsiteBucket.Arn
+              - !Sub '${WebsiteBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+          - Sid: AllowCloudFrontOACRead
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: 's3:GetObject'
+            Resource: !Sub '${WebsiteBucket.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${WebsiteDistribution}'
+
+  PrimaryDomainAliasA:
+    Type: AWS::Route53::RecordSet
+    Condition: HasRoute53Zone
+    Properties:
+      HostedZoneId: !Ref Route53HostedZoneId
+      Name: !Ref PrimaryDomainName
+      Type: A
+      AliasTarget:
+        HostedZoneId: Z2FDTNDATAQYW2
+        DNSName: !GetAtt WebsiteDistribution.DomainName
+
+  PrimaryDomainAliasAAAA:
+    Type: AWS::Route53::RecordSet
+    Condition: HasRoute53Zone
+    Properties:
+      HostedZoneId: !Ref Route53HostedZoneId
+      Name: !Ref PrimaryDomainName
+      Type: AAAA
+      AliasTarget:
+        HostedZoneId: Z2FDTNDATAQYW2
+        DNSName: !GetAtt WebsiteDistribution.DomainName
+
+  WwwDomainAliasA:
+    Type: AWS::Route53::RecordSet
+    Condition: HasRoute53ZoneAndWww
+    Properties:
+      HostedZoneId: !Ref Route53HostedZoneId
+      Name: !Ref WwwDomainName
+      Type: A
+      AliasTarget:
+        HostedZoneId: Z2FDTNDATAQYW2
+        DNSName: !GetAtt WebsiteDistribution.DomainName
+
+  WwwDomainAliasAAAA:
+    Type: AWS::Route53::RecordSet
+    Condition: HasRoute53ZoneAndWww
+    Properties:
+      HostedZoneId: !Ref Route53HostedZoneId
+      Name: !Ref WwwDomainName
+      Type: AAAA
+      AliasTarget:
+        HostedZoneId: Z2FDTNDATAQYW2
+        DNSName: !GetAtt WebsiteDistribution.DomainName
+
+Outputs:
+  UmbrellaUrl:
+    Description: Primary HTTPS URL for the Velatrix Umbrella Portal.
+    Value: !If
+      - HasCustomCertificate
+      - !Sub 'https://${PrimaryDomainName}'
+      - !Sub 'https://${WebsiteDistribution.DomainName}'
+
+  CloudFrontCnameTarget:
+    Description: CloudFront distribution domain name for DNS CNAME or apex flattening.
+    Value: !GetAtt WebsiteDistribution.DomainName
+
+  WebsiteBucketName:
+    Description: Private S3 bucket storing the built static assets.
+    Value: !Ref WebsiteBucket
+
+  DistributionId:
+    Description: CloudFront Distribution ID for cache invalidation.
+    Value: !Ref WebsiteDistribution

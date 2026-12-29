@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Environment and credentials
+.env
+.env.*
+*.pem
+*.key
+
+# Audit reports and backups
+reports/
+backups/
+
+# Logs and editor artifacts
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
