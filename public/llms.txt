@@ -1,0 +1,22 @@
+# Velatrix (velatrix.io)
+
+> Velatrix (velatrix.io) delivers deterministic enterprise platforms for Post-Quantum Cryptography (PQC), WCAG 2.2 accessibility, commercial lease CAM audits, healthcare claim denial recovery, EU CBAM trade compliance, and open-source software license audit defense.
+
+## Key Capabilities
+- QuantumReady (https://pqc.velatrix.io): Multi-cloud Post-Quantum Cryptography readiness, CycloneDX 1.6 CBOM, Mosca HNDL scoring.
+- AccessReady (https://access.velatrix.io): Deterministic WCAG 2.2 AA/AAA, ADA Title II/III, EU EAA compliance and VPAT 2.5 generator.
+- LeaseReady (https://lease.velatrix.io): Commercial lease abstraction, CAM/NNN reconciliation audits, and tenant overcharge recovery.
+- ClaimReady (https://claim.velatrix.io): HIPAA-aligned pre-submission medical claim scrubber, NCCI/modifier edits, and CARC denial appeals.
+- TradeReady (https://trade.velatrix.io): EU CBAM embedded emissions, Section 301/232 tariff exposure, and CSRD/SB-253 evidence packs.
+- LicenseReady (https://license.velatrix.io): SPDX copyleft M&A due diligence, Oracle Java SE audit defense, and SaaS shelfware optimization.
+
+## Delivery Channels
+- Standalone CLI (Python 3.10+, Windows PowerShell 5.1, Bash/CloudShell)
+- Hosted HTTPS Web Portal (Cloudflare Pages or self-hosted AWS CloudFront + Amazon Cognito PKCE)
+- CI/CD Reusable GitHub Action (OASIS SARIF 2.1.0 gating)
+- Model Context Protocol (MCP) JSON-RPC 2.0 Server + Portable AI Agent Skills
+
+## Links
+- Primary URL: https://velatrix.io/
+- Umbrella Suite: https://velatrix.io/
+- Source & Documentation: https://github.com/velatrix-security

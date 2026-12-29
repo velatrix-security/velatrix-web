@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="Velatrix">
+  <rect width="1200" height="630" fill="#0b1220"/>
+  <rect x="48" y="48" width="1104" height="534" rx="24" fill="#111c33" stroke="#38bdf8" stroke-width="3"/>
+  <rect x="96" y="108" width="84" height="84" rx="18" fill="#0f172a" stroke="#38bdf8" stroke-width="3"/>
+  <text x="138" y="162" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="34" font-weight="700" fill="#f8fafc">VX</text>
+  <text x="206" y="148" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="26" font-weight="600" fill="#38bdf8">velatrix.io</text>
+  <text x="206" y="182" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="20" fill="#94a3b8">Velatrix Enterprise Suite</text>
+  <text x="96" y="290" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="56" font-weight="700" fill="#f8fafc">Velatrix</text>
+  <text x="96" y="352" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="28" fill="#cbd5e1">Deterministic Audit, Compliance, and Cost-Recovery Suite</text>
+  <text x="96" y="510" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" fill="#94a3b8">CLI / PowerShell  |  Hosted Cognito Portal  |  CI/CD SARIF  |  MCP Server</text>
+</svg>
